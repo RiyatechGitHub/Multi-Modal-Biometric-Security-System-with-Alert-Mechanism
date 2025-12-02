@@ -1,0 +1,458 @@
+#include <Adafruit_Fingerprint.h>
+#include <Wire.h> 
+#include <LiquidCrystal.h>
+const int rs = 8, en = 9, d4 = 10, d5 = 11, d6 = 12, d7 = 13;
+LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
+
+#include<Servo.h>
+SoftwareSerial mySerial(A4, A5);
+#include <Keypad.h>
+
+Servo mot;
+int otp=0;
+const byte ROWS = 4; //four rows
+const byte COLS = 3; //four columns
+//define the cymbols on the buttons of the keypads
+char hexaKeys[ROWS][COLS] = {
+  {'1','2','3'},
+  {'4','5','6'},
+  {'7','8','9'},
+  {'*','0','#'}
+};
+int prv=0;
+String psw="";
+byte rowPins[ROWS] = {5, 4, 3, 2}; //connect to the row pinouts of the keypad
+byte colPins[COLS] = {A2, A1, A0}; //connect to the column pinouts of the keypad
+
+//initialize an instance of class NewKeypad
+Keypad customKeypad = Keypad( makeKeymap(hexaKeys), rowPins, colPins, ROWS, COLS); 
+
+int etp=0;
+
+Adafruit_Fingerprint finger = Adafruit_Fingerprint(&mySerial);
+uint8_t operation;
+uint8_t id;
+int buz=7;
+void detectFingerprintScanner(){
+  if (finger.verifyPassword()) {
+    delay(10);// Serial.println("Fingerprint sensor detected!");
+  } else {
+     delay(10);//Serial.println("Did not find fingerprint sensor :(");
+    while (1) { delay(1); }
+  }  
+   delay(10);//Serial.println("");
+   delay(10);//Serial.println("");
+}
+
+void verifyScannerParameters(){
+  delay(10);//
+}
+
+void check_cndtn(int x, int y)
+{
+  if((x==y) && (x !=4 && y!=4))
+  {
+    lcd.clear();
+    lcd.print("ACCESS GRANTED..");
+    gate();
+  }
+  else
+  {
+        lcd.clear();
+    lcd.print("ACCESS Rejected..");
+    digitalWrite(buz,1);
+    Serial.println("Wrong attemt to open door,0\n");
+    delay(2000);
+    digitalWrite(buz,0);
+  }
+}
+
+int fid=0;
+int pid=0;
+int rid=0;
+int pos=0;
+
+void gate()
+{
+   for (pos = 0; pos <= 90; pos += 1) { // goes from 0 degrees to 180 degrees
+    // in steps of 1 degree
+    mot.write(pos);              // tell servo to go to position in variable 'pos'
+    delay(15);                       // waits 15 ms for the servo to reach the position
+  }
+  delay(5000);
+  for (pos = 90; pos >= 0; pos -= 1) { // goes from 180 degrees to 0 degrees
+    mot.write(pos);              // tell servo to go to position in variable 'pos'
+    delay(15);                       // waits 15 ms for the servo to reach the position
+  }
+}
+void setup() {
+  Serial.begin(9600);
+  lcd.begin(16,2);
+  
+  
+  pinMode(buz,OUTPUT);
+  lcd.print("   WELCOME");
+
+  mot.attach(6);
+  mot.write(0);
+  
+  while (!Serial);
+  delay(100);
+   delay(10);//Serial.println("Welcome to EE Securities");
+  finger.begin(57600);
+ 
+  detectFingerprintScanner();
+  verifyScannerParameters();
+  lcd.clear();
+  lcd.print("FP: ");
+  
+randomSeed(analogRead(A3));
+}
+
+uint8_t readUserInput(void) {
+  uint8_t num = 0;
+  while (num == 0) {
+    while (! Serial.available());
+    num = Serial.parseInt();
+  }
+  return num;
+}
+
+uint8_t getFingerprintEnroll() {
+//Scan for First Time
+int p = -1;
+ delay(10);//Serial.print("Waiting for valid finger to enroll as #"); 
+ delay(10);//Serial.println(id);
+while (p != FINGERPRINT_OK) {
+    p = finger.getImage();
+    switch (p) {
+    case FINGERPRINT_OK:
+       delay(10);//Serial.println("Image taken");
+      break;
+    case FINGERPRINT_NOFINGER:
+      delay(10);// Serial.println(".");
+      break;
+    case FINGERPRINT_PACKETRECIEVEERR:
+       delay(10);//Serial.println("Communication error");
+      break;
+    case FINGERPRINT_IMAGEFAIL:
+       delay(10);//Serial.println("Imaging error");
+      break;
+    default:
+       delay(10);//Serial.println("Unknown error");
+      break;
+    }
+  }
+
+// OK success!
+p = finger.image2Tz(1);
+switch (p) {
+    case FINGERPRINT_OK:
+       delay(10);//Serial.println("Image converted");
+      break;
+    case FINGERPRINT_IMAGEMESS:
+       delay(10);//Serial.println("Image too messy");
+      return p;
+    case FINGERPRINT_PACKETRECIEVEERR:
+       delay(10);//Serial.println("Communication error");
+      return p;
+    case FINGERPRINT_FEATUREFAIL:
+       delay(10);//Serial.println("Could not find fingerprint features");
+      return p;
+    case FINGERPRINT_INVALIDIMAGE:
+       delay(10);//Serial.println("Could not find fingerprint features");
+      return p;
+    default:
+       delay(10);//Serial.println("Unknown error");
+      return p;
+}
+ delay(10);//Serial.println("Remove finger");
+delay(2000);
+p = 0;
+while (p != FINGERPRINT_NOFINGER) {p = finger.getImage();}
+ delay(10);//Serial.println("");
+ delay(10);//Serial.print("ID "); Serial.println(id);
+p = -1;
+
+//Scan for Second Time
+ delay(10);//Serial.println("Place same finger again");
+while (p != FINGERPRINT_OK) {
+  p = finger.getImage();
+  switch (p) {
+    case FINGERPRINT_OK:
+       delay(10);//Serial.println("Image taken");
+      break;
+    case FINGERPRINT_NOFINGER:
+       delay(10);//Serial.print(".");
+      break;
+    case FINGERPRINT_PACKETRECIEVEERR:
+       delay(10);//Serial.println("Communication error");
+      break;
+    case FINGERPRINT_IMAGEFAIL:
+       delay(10);//Serial.println("Imaging error");
+      break;
+    default:
+       delay(10);//Serial.println("Unknown error");
+      break;
+    }
+  }
+p = finger.image2Tz(2);
+switch (p) {
+    case FINGERPRINT_OK:
+       delay(10);//Serial.println("Image converted");
+      break;
+    case FINGERPRINT_IMAGEMESS:
+       delay(10);//Serial.println("Image too messy");
+      return p;
+    case FINGERPRINT_PACKETRECIEVEERR:
+       delay(10);//Serial.println("Communication error");
+      return p;
+    case FINGERPRINT_FEATUREFAIL:
+       delay(10);//Serial.println("Could not find fingerprint features");
+      return p;
+    case FINGERPRINT_INVALIDIMAGE:
+       delay(10);//Serial.println("Could not find fingerprint features");
+      return p;
+    default:
+       delay(10);//Serial.println("Unknown error");
+      return p;
+  }
+ delay(10);//Serial.println("");
+
+//Creating Model 
+ delay(10);//Serial.print("Creating model for #");  Serial.println(id);
+p = finger.createModel();
+  if (p == FINGERPRINT_OK) {
+     delay(10);//Serial.println("Prints matched!");
+  } else if (p == FINGERPRINT_PACKETRECIEVEERR) {
+     delay(10);//Serial.println("Communication error");
+    return p;
+  } else if (p == FINGERPRINT_ENROLLMISMATCH) {
+     delay(10);//Serial.println("Fingerprints did not match");
+    return p;
+  } else {
+     delay(10);//Serial.println("Unknown error");
+    return p;
+  }
+
+//Storing Model
+ delay(10);//Serial.print("ID "); Serial.println(id);
+p = finger.storeModel(id);
+if (p == FINGERPRINT_OK) {
+ delay(10);//Serial.println("Congratulations! Fingerprint is successfully enrolled.");
+  } else if (p == FINGERPRINT_PACKETRECIEVEERR) {
+     delay(10);//Serial.println("Communication error");
+    return p;
+  } else if (p == FINGERPRINT_BADLOCATION) {
+     delay(10);//Serial.println("Could not store in that location");
+    return p;
+  } else if (p == FINGERPRINT_FLASHERR) {
+     delay(10);//Serial.println("Error writing to flash");
+    return p;
+  } else {
+     delay(10);//Serial.println("Unknown error");
+    return p;
+  }
+
+ delay(10);Serial.println("success");
+ delay(10);//Serial.println("");
+return true;
+}
+
+void enrollFingerprint(){
+//Serial.println("Ready to enroll a fingerprint!");
+int iij=0;
+while(iij==0)
+{
+Serial.println("Please type in the ID # (from 1 to 127) you want to save this finger as...");
+id = readUserInput();
+if(id==0)
+{
+  iij=1;
+  goto xx;
+}
+if (id == 0) {return;}
+ delay(10);Serial.print("Enrolling ID #");
+ delay(10);Serial.println(id);
+while (! getFingerprintEnroll());
+}
+xx:
+delay(1);
+}
+
+
+void deleteFingerprint(){
+ delay(10);//Serial.println("Please type in the ID # (from 1 to 127) you want to delete...");
+uint8_t id = readUserInput();
+if (id == 0) {return;}
+ delay(10);//Serial.print("Deleting ID #");
+ delay(10);//Serial.println(id);
+uint8_t p = -1;
+p = finger.deleteModel(id);
+if (p == FINGERPRINT_OK) {
+     delay(10);//Serial.println("Deleted!");
+  } else if (p == FINGERPRINT_PACKETRECIEVEERR) {
+     delay(10);//Serial.println("Communication error");
+  } else if (p == FINGERPRINT_BADLOCATION) {
+    delay(10);// Serial.println("Could not delete in that location");
+  } else if (p == FINGERPRINT_FLASHERR) {
+    delay(10);// Serial.println("Error writing to flash");
+  } else {
+     delay(10);//Serial.print("Unknown error: 0x"); Serial.println(p, HEX);
+  }
+ delay(10);//Serial.println("");
+ delay(10);//Serial.println("");
+return p;
+}
+
+void deleteDatabase(){
+ delay(10);//Serial.println("Do you want to delete all fingerprint templates!");
+ delay(10);//Serial.println("Press 'Y' key to continue");
+while (1) {
+    if (Serial.available() && (Serial.read() == 'Y')) {
+      break;
+    }
+  }
+finger.emptyDatabase();
+//Serial.println("Now the database is empty.)");
+//Serial.println("");
+//Serial.println("");
+}
+
+void loop() {
+
+  while(etp==1)
+  {
+    delay(2000);
+lcd.clear();
+    lcd.print("enter OTP:");
+ char customKey = customKeypad.getKey();
+  psw="";
+
+   if(customKey=='*')
+  {
+  delay(1);
+  }
+   
+  else {
+    psw="";
+    int ii=0;
+    while(ii<4)
+    {
+
+      
+      
+      char customKey = customKeypad.getKey();
+
+
+
+      
+      if (customKey)
+      {
+
+if(customKey=='#')
+  {
+  enrollFingerprint();
+  }
+
+
+
+        
+        psw=psw+char(customKey);
+        ii=ii+1;
+      }
+    lcd.setCursor(4,1);
+    lcd.print(psw);
+    }
+
+    if(psw==String(otp))
+    {
+        lcd.clear();
+  lcd.print("Authorized..");
+  Serial.print("261008,JPLWVPR25TKKO993,0,0,SRC 24G,src@internet,"+String(otp)+ ","+String(1)+",0\r\n"); 
+
+     gate();
+     
+    }
+
+    
+
+    else
+    {
+     lcd.clear();
+  lcd.print("Unauthorized..");
+  Serial.print("261008,JPLWVPR25TKKO993,0,0,SRC 24G,src@internet,"+String(otp)+ ","+String(2)+",0\r\n"); 
+
+  digitalWrite(buz,1);
+  delay(2000);
+  digitalWrite(buz,0);
+    }
+   
+  }
+etp=0;
+  }
+  
+
+uint8_t p = finger.getImage();
+
+if (p == FINGERPRINT_NOFINGER)  delay(10); 
+else if (p == FINGERPRINT_OK) {
+  p = finger.image2Tz();
+  if (p != FINGERPRINT_OK)  
+ { 
+  
+  lcd.setCursor(3,0);
+  lcd.print("N");
+  digitalWrite(buz,1);
+  delay(100);
+  digitalWrite(buz,0);
+  fid=4;
+  }
+  p = finger.fingerFastSearch();
+  if (p != FINGERPRINT_OK)  
+  {
+ 
+  lcd.setCursor(3,0);
+  lcd.print("N");
+  digitalWrite(buz,1);
+  delay(100);
+  digitalWrite(buz,0);
+  fid=4;
+  }
+ 
+  else
+  {
+  
+  //Serial.println("AUTHORIZED,0");
+  
+  lcd.setCursor(3,0);
+  lcd.print("Y-"+String(finger.fingerID));
+  digitalWrite(buz,1);
+  delay(100);
+  digitalWrite(buz,0);
+  fid=finger.fingerID;
+  otp=random(1000, 9999);
+  Serial.print("261008,JPLWVPR25TKKO993,0,0,SRC 24G,src@internet,"+String(otp)+ ","+String(0)+",0\r\n"); 
+  etp=1;
+  }
+  delay(500);
+  return; 
+}
+
+
+
+
+
+
+delay(500);
+if(Serial.available())
+{
+  int x=Serial.read();
+  if(x=='$')
+  {
+    x=prv;
+    gate();
+  }
+}
+
+}
